@@ -1,0 +1,30 @@
+name: Testler
+
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+          MYSQL_DATABASE: talep_test
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: pdo_mysql, pdo_sqlite
+      - run: composer install --no-interaction --prefer-dist
+      - run: cp .env.example .env && php artisan key:generate
+      - name: SQLite
+        run: php artisan test
+      - name: MySQL
+        run: |
+          sed 's/name="DB_CONNECTION" value="sqlite"/name="DB_CONNECTION" value="mysql"/;s/value=":memory:"/value="talep_test"/' phpunit.xml > phpunit.mysql.xml
+          vendor/bin/phpunit -c phpunit.mysql.xml
